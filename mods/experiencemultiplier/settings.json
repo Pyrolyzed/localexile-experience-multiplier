@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "settings": {
+    "multiplier": {
+      "type": "number", "default": 2, "min": 0, "max": 100, "step": 0.01, "format": "multiplier",
+      "label": "Kill experience",
+      "description": "How many times the experience every kill gives, to two decimal places: 1.5 is half again as much, 0.5 is half, 1 is the game's own (/xp_mult)."
+    }
+  }
+}

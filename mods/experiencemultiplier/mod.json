@@ -1,0 +1,12 @@
+{
+  "id": "experiencemultiplier",
+  "name": "Experience Multiplier",
+  "description": "Multiplies the experience every kill gives by any decimal amount (x1.5, x2.25, x0.5): Fast Campaign's experience multiplier on its own, with decimals.",
+  "author": "Pyrolyzed",
+  "version": "1.0.0",
+  "compatibleClientVersions": ["0.7.3-beta"],
+  "kind": "feature",
+  "depends": [],
+  "leagues": "all",
+  "enabled": true
+}
