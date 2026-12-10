@@ -21,6 +21,80 @@ index 63a3bfa..4b638b5 100644
          return true;
      }
  
+diff --git a/Modules/Core/World/Atlas/AtlasModule.cs b/Modules/Core/World/Atlas/AtlasModule.cs
+index 9332fa3..5b3ec36 100644
+--- a/Modules/Core/World/Atlas/AtlasModule.cs
++++ b/Modules/Core/World/Atlas/AtlasModule.cs
+@@ -17,8 +17,9 @@ public sealed class AtlasModule : IModule
+     /// <summary>Computes the character's earned Atlas Passive Skill Points from all 3.29 sources:
+     /// normal bonus maps (up to 100) + unique maps (up to <c>GameConstants.NumAtlasPointsFromUniqueMaps</c>, 10)
+     /// + Nightmare T17 maps (up to 5) + consumed Atlas Books of Skill (6 pinnacle × 1 + 3 memory × 2 = 12)
+-    /// + completed Maven Invitations (up to 11).</summary>
+-    public static int ExpectedAtlasPassivePoints(Player player, ISavedData data)
++    /// + completed Maven Invitations (up to 11). Each source goes through <see cref="AtlasPointRules.Points"/>.
++    /// <paramref name="adding"/>: a book being used, counted as consumed.</summary>
++    public static int ExpectedAtlasPassivePoints(Player player, ISavedData data, AtlasFeature.AtlasSkillBook? adding = null)
+     {
+         var bonus = AtlasProgress.BonusCompleted(data);
+         int normal = 0, unique = 0, nightmare = 0;
+@@ -29,10 +30,10 @@ public sealed class AtlasModule : IModule
+             else if (node.IsUniqueMap) unique++;
+             else if (node.IsNormalMap && !node.RequiresSpecificItem) normal++;
+         }
+-        int mapPoints = Math.Min(MapCompletionPoints, normal)
+-            + Math.Min(AtlasFeature.UniqueMapPointsCap, unique)
+-            + Math.Min(NightmareMapPoints, nightmare);
+-        return mapPoints + AtlasFeature.AtlasQuestPassivePoints(player);
++        int mapPoints = AtlasPointRules.Points(AtlasPointRules.Source.NormalMaps, Math.Min(MapCompletionPoints, normal))
++            + AtlasPointRules.Points(AtlasPointRules.Source.UniqueMaps, Math.Min(AtlasFeature.UniqueMapPointsCap, unique))
++            + AtlasPointRules.Points(AtlasPointRules.Source.NightmareMaps, Math.Min(NightmareMapPoints, nightmare));
++        return mapPoints + AtlasFeature.AtlasQuestPassivePoints(player, adding);
+     }
+ 
+     internal static int ApplyBonusPoints(Player player, ISavedData data)
+@@ -816,16 +817,25 @@ public static class AtlasFeature
+     /// <summary>Completion league quest flags for all MavenFights invitations (Void1..6 + Atlas1..5 = 11 points).</summary>
+     static int[] _mavenInvitationFlags = [];
+ 
+-    /// <summary>Atlas Passive Skill Points earned from consumed Atlas Books of Skill and completed Maven Invitations.</summary>
+-    public static int AtlasQuestPassivePoints(Player player)
++    /// <summary>Atlas Passive Skill Points earned from consumed Atlas Books of Skill and completed Maven Invitations,
++    /// each source through <see cref="AtlasPointRules.Points"/>. <paramref name="adding"/>: a book being used, counted
++    /// as consumed.</summary>
++    public static int AtlasQuestPassivePoints(Player player, AtlasSkillBook? adding = null)
+     {
+         var flags = player.Character.LeagueQuestFlags;
+-        int total = 0;
++        int pinnacle = 0, memory = 0, maven = 0;
+         foreach (var book in _atlasSkillBooks.Values)
+-            if (flags.Contains(book.LeagueFlag)) total += book.PassivePoints;
++            if (flags.Contains(book.LeagueFlag) || book == adding)
++            {
++                // The 6 pinnacle boss books give one point, the 3 memory boss books two.
++                if (book.PassivePoints >= 2) memory += book.PassivePoints;
++                else pinnacle += book.PassivePoints;
++            }
+         foreach (int mavenFlag in _mavenInvitationFlags)
+-            if (flags.Contains(mavenFlag)) total++;
+-        return total;
++            if (flags.Contains(mavenFlag)) maven++;
++        return AtlasPointRules.Points(AtlasPointRules.Source.PinnacleBooks, pinnacle)
++            + AtlasPointRules.Points(AtlasPointRules.Source.MemoryBooks, memory)
++            + AtlasPointRules.Points(AtlasPointRules.Source.MavenInvitations, maven);
+     }
+ 
+     /// <summary>Right-click (C→S 0x0058, GameEvents.ItemUse) handler for all 9 Atlas Book of Skill items:
+@@ -859,7 +869,9 @@ public static class AtlasFeature
+             nextRespec = (ushort)Math.Min(ushort.MaxValue, respecBefore + book.RespecPoints);
+             SetAtlasRespecPoints(player, nextRespec);
+             int before = player.Character.AtlasPassivePoints;
+-            int withBook = Math.Max(before + book.PassivePoints, AtlasModule.ExpectedAtlasPassivePoints(player, data) + book.PassivePoints);
++            // The book's points as the sources count them (AtlasPointRules): what the total gains with it consumed.
++            int gained = AtlasQuestPassivePoints(player, book) - AtlasQuestPassivePoints(player);
++            int withBook = Math.Max(before + gained, AtlasModule.ExpectedAtlasPassivePoints(player, data, book));
+             nextPoints = (ushort)Math.Min(ushort.MaxValue, withBook);
+             earned = Math.Max(0, nextPoints - before);
+             global::Game.SaveAccountAtlasPassives(player, player.Character.AtlasPassives, nextPoints);
 diff --git a/src/GameServer.Gateway/Player/AscendancyProgress.cs b/src/GameServer.Gateway/Player/AscendancyProgress.cs
 index dd5cef0..47d5a33 100644
 --- a/src/GameServer.Gateway/Player/AscendancyProgress.cs
@@ -48,6 +122,42 @@ index dd5cef0..47d5a33 100644
      }
  
      /// <summary>Checks the entire allocation on load as well as before every change; never trims/drops saved nodes.</summary>
+diff --git a/src/GameServer.Gateway/Player/AtlasPointRules.cs b/src/GameServer.Gateway/Player/AtlasPointRules.cs
+new file mode 100644
+index 0000000..a7cc5bc
+--- /dev/null
++++ b/src/GameServer.Gateway/Player/AtlasPointRules.cs
+@@ -0,0 +1,30 @@
++/// <summary>
++/// Where Atlas Passive Skill Points come from, and a hook a mod can set to change how many each source gives. The Atlas
++/// module counts each source's points as the game does (a normal map's bonus objective is one, up to 100...) and passes
++/// that count through <see cref="Points"/>.
++/// </summary>
++public static class AtlasPointRules
++{
++    public enum Source
++    {
++        /// <summary>Normal maps with their bonus objective completed: one each, up to 100.</summary>
++        NormalMaps,
++        /// <summary>Unique maps with their bonus objective completed: one each, up to 10.</summary>
++        UniqueMaps,
++        /// <summary>Nightmare (tier 17) maps with their bonus objective completed: one each, up to 5.</summary>
++        NightmareMaps,
++        /// <summary>Completed Maven Invitations: one each.</summary>
++        MavenInvitations,
++        /// <summary>Atlas Books of Skill from the pinnacle bosses: one each.</summary>
++        PinnacleBooks,
++        /// <summary>Atlas Books of Skill from the memory bosses: two each.</summary>
++        MemoryBooks,
++    }
++
++    /// <summary>A mod's say: the points a source gives, from the points the game gives for it. Null: the game's.</summary>
++    public static Func<Source, int, int>? PointsHook { get; set; }
++
++    /// <summary>The points <paramref name="source"/> gives for what the game counts as <paramref name="points"/>.</summary>
++    public static int Points(Source source, int points) =>
++        points <= 0 || PointsHook is not { } hook ? points : Math.Clamp(hook(source, points), 0, 10_000);
++}
 diff --git a/src/GameServer.Gateway/Quest/QuestStaticRewards.cs b/src/GameServer.Gateway/Quest/QuestStaticRewards.cs
 index ed850bd..10ed3d6 100644
 --- a/src/GameServer.Gateway/Quest/QuestStaticRewards.cs

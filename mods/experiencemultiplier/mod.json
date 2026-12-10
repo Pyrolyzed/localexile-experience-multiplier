@@ -1,9 +1,9 @@
 {
   "id": "experiencemultiplier",
   "name": "Experience Multiplier",
-  "description": "Multiplies kill experience by any decimal amount (Fast Campaign's multiplier, with decimals), and sets the passive points a level gives, the ascendancy points a Labyrinth gives and the passive points a Book of Skill gives. The last two need a LocalExile Gateway and Game module with its core patch (core-patch/).",
+  "description": "Multiplies kill experience by any decimal amount (Fast Campaign's multiplier, with decimals), sets the passive points a level gives, the ascendancy points a Labyrinth gives and the passive points a Book of Skill gives, and multiplies the Atlas passive points from normal, unique and Nightmare maps, Maven Invitations and pinnacle bosses. Needs LocalExile with its core patch (core-patch/).",
   "author": "Pyrolyzed",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "compatibleClientVersions": ["0.7.3-beta"],
   "kind": "feature",
   "depends": [],

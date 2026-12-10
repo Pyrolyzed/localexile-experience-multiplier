@@ -2,21 +2,26 @@
 
 A LocalExile mod, and the small LocalExile change it needs: the kill experience multiplier of LocalExile-Mods'
 [Fast Campaign](https://github.com/LocalExile/LocalExile-Mods/tree/main/mods/fastcampaign) on its own, with a decimal
-multiplier (x1.5, x2.25, x0.5) that Waypoint's settings and `/xp_mult` both take, and the passive points a level gives,
-the ascendancy points a Labyrinth gives and the passive points a Book of Skill gives. What it does, its command and its
-settings: [mods/experiencemultiplier/README.md](mods/experiencemultiplier/README.md).
+multiplier (x1.5, x2.25, x0.5) that Waypoint's settings and `/xp_mult` both take; the passive points a level gives,
+the ascendancy points a Labyrinth gives and the passive points a Book of Skill gives; and multipliers for the Atlas
+passive points from normal, unique and Nightmare maps, Maven Invitations and pinnacle bosses. What it does, its command
+and its settings: [mods/experiencemultiplier/README.md](mods/experiencemultiplier/README.md).
 
 ## Why a core patch
 
-LocalExile 0.7.3-beta gives two ascendancy points per Labyrinth and a book's quest points with nothing a mod can change
-(passive points per level it already has: its `passive_points_per_level` system setting).
-[core-patch/progression-hooks.patch](core-patch/progression-hooks.patch) adds two hooks to the Gateway and uses one in
-the Game module:
+LocalExile 0.7.3-beta gives two ascendancy points per Labyrinth, a book's quest points and the Atlas passive points
+with nothing a mod can change (passive points per level it already has: its `passive_points_per_level` system setting).
+[core-patch/progression-hooks.patch](core-patch/progression-hooks.patch) adds three hooks to the Gateway and uses them in
+the Game and Atlas modules:
 
 - `AscendancyRules.AwardPointsHook` (`Func<string award, int points, int>`): the points a Labyrinth award gives, wherever
   the earned points count (the client's budget and the allocation's checks).
 - `QuestStaticRewards.BookPointsHook` (`Func<int points, int>`): the passive points a Book of Skill gives, a quest's
   reward book (`QuestStaticRewards.PassivePoints`) and a plain one (`Items.UseSkillBook`, in the Game module).
+- `AtlasPointRules.PointsHook` (`Func<AtlasPointRules.Source, int points, int>`): the Atlas passive points each source
+  gives (normal, unique and Nightmare maps, Maven Invitations, pinnacle and memory boss books), from the points the game
+  counts for it. The Atlas module's total (`AtlasModule.ExpectedAtlasPassivePoints`) and an Atlas Book of Skill's use
+  go through it.
 
 A mod sets them when it loads and puts null back when it unloads. It could go upstream as it is.
 
@@ -36,6 +41,9 @@ A mod sets them when it loads and puts null back when it unloads. It could go up
    - **By hand:** copy `mod.json`, `settings.json` and `Server/` from `mods/experiencemultiplier` into
      `Mods/Binaries/experiencemultiplier/`.
 
+**Updating from 2.0:** run the core patch script again before installing 2.1. Its patch now also changes the Atlas
+module, and 2.1 doesn't load with the 2.0 patch.
+
 The Gateway log then says `loaded experiencemultiplier` and its settings. Change them in Waypoint (**My Mods** →
 Experience Multiplier → settings), or the multiplier in game with `/xp_mult 1.5`; either reloads the mod at once.
 
@@ -49,8 +57,8 @@ installed with it in `<LocalExile>\core-patches\` and builds with all of them, s
 takes another's out.
 
 - It checks out the release's own commit of LocalExile (from `release.json`), applies every kept patch, and builds and
-  replaces what this mod's patches change (here the Gateway, `app\GameServer.Gateway.dll`, and the Game module,
-  `Modules\Core\Game\bin\game.dll`). The originals are kept in `app-original-<version>\` and
+  replaces what this mod's patches change (here the Gateway, `app\GameServer.Gateway.dll`, the Game module,
+  `Modules\Core\Game\bin\game.dll`, and the Atlas module, `Modules\Core\World\Atlas\bin\atlas.dll`). The originals are kept in `app-original-<version>\` and
   `Modules-original-<version>\<Name>\` the first time.
 - **Run it again after every LocalExile update:** an update brings unpatched files, and the mods that need a patch then
   fail to compile (the Gateway log says so). After an update one run builds everything every kept patch changes.

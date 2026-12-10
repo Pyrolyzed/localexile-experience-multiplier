@@ -20,6 +20,31 @@
       "type": "integer", "default": 1, "min": 0, "max": 100,
       "label": "Passive points per Book of Skill",
       "description": "Passive skill points each Book of Skill gives (the game: 1; a quest reward worth 2 gives twice this). It counts for the books already used. Lowering it takes back the last passives allocated past the new total."
+    },
+    "atlasNormalMaps": {
+      "type": "number", "default": 1, "min": 0, "max": 100, "step": 0.01, "format": "multiplier",
+      "label": "Atlas points: normal maps",
+      "description": "How many times the Atlas passive points from normal maps (the game: 1 per map with its bonus objective, up to 100). Rounded down. It counts for what the account has already done, from the next area. Lowering it never takes Atlas points back: new ones come once the total passes what you have."
+    },
+    "atlasUniqueMaps": {
+      "type": "number", "default": 1, "min": 0, "max": 100, "step": 0.01, "format": "multiplier",
+      "label": "Atlas points: unique maps",
+      "description": "How many times the Atlas passive points from unique maps (the game: 1 per map with its bonus objective, up to 10). Rounded down. It counts for what the account has already done, from the next area. Lowering it never takes Atlas points back: new ones come once the total passes what you have."
+    },
+    "atlasNightmareMaps": {
+      "type": "number", "default": 1, "min": 0, "max": 100, "step": 0.01, "format": "multiplier",
+      "label": "Atlas points: Nightmare maps",
+      "description": "How many times the Atlas passive points from Nightmare (tier 17) maps (the game: 1 per map with its bonus objective, up to 5). Rounded down. It counts for what the account has already done, from the next area. Lowering it never takes Atlas points back: new ones come once the total passes what you have."
+    },
+    "atlasMavenInvitations": {
+      "type": "number", "default": 1, "min": 0, "max": 100, "step": 0.01, "format": "multiplier",
+      "label": "Atlas points: Maven Invitations",
+      "description": "How many times the Atlas passive points from Maven Invitations (the game: 1 per completed invitation, up to 11). Rounded down. It counts for what the account has already done, from the next area. Lowering it never takes Atlas points back: new ones come once the total passes what you have."
+    },
+    "atlasPinnacleBosses": {
+      "type": "number", "default": 1, "min": 0, "max": 100, "step": 0.01, "format": "multiplier",
+      "label": "Atlas points: pinnacle bosses",
+      "description": "How many times the Atlas passive points from the pinnacle bosses' Atlas Books of Skill (the game: 1 per book, 6 books; the memory bosses' books stay at 2). Rounded down. It counts for what the account has already done, from the next area. Lowering it never takes Atlas points back: new ones come once the total passes what you have."
     }
   }
 }

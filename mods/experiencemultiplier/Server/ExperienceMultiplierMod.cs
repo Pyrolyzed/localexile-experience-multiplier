@@ -1,6 +1,7 @@
 // Experience Multiplier: Fast Campaign's kill experience multiplier (LocalExile-Mods' fastcampaign, Apache-2.0), on its
 // own and with a decimal multiplier: 1.5 gives half again the experience, 0.5 half of it. Also the passive points a
-// level gives, the ascendancy points a Labyrinth gives and the passive points a Book of Skill gives.
+// level gives, the ascendancy points a Labyrinth gives, the passive points a Book of Skill gives and the Atlas passive
+// points each of their sources gives.
 //
 // Changed from Fast Campaign: only the experience part (no movement speed, /fast or language), the multiplier is a
 // number instead of a whole number and may be below 1, and the fraction a kill's experience is left with is rounded at
@@ -8,11 +9,13 @@
 // this mod's own.
 //
 // Points per level is LocalExile's own Progression.PassivePointsPerLevel (its passive_points_per_level system setting).
-// AscendancyRules.AwardPointsHook and QuestStaticRewards.BookPointsHook come with the core patch in core-patch/.
+// AscendancyRules.AwardPointsHook, QuestStaticRewards.BookPointsHook and AtlasPointRules.PointsHook come with the core
+// patch in core-patch/.
 using System.Globalization;
 
 public sealed record ExperienceMultiplierSettings(double Multiplier, int PassivePointsPerLevel,
-    int AscendancyPointsPerLabyrinth, int SkillBookPoints);
+    int AscendancyPointsPerLabyrinth, int SkillBookPoints, double AtlasNormalMaps = 1, double AtlasUniqueMaps = 1,
+    double AtlasNightmareMaps = 1, double AtlasMavenInvitations = 1, double AtlasPinnacleBosses = 1);
 
 public sealed class ExperienceMultiplierMod : IMod, IDisposable
 {
@@ -21,6 +24,7 @@ public sealed class ExperienceMultiplierMod : IMod, IDisposable
 
     Func<string, int, int>? _awardPoints;
     Func<int, int>? _bookPoints;
+    Func<AtlasPointRules.Source, int, int>? _atlasPoints;
     bool _setsPointsPerLevel;
 
     public void Load(IModContext mod)
@@ -30,6 +34,14 @@ public sealed class ExperienceMultiplierMod : IMod, IDisposable
         int perLevel = Math.Clamp(settings.PassivePointsPerLevel, 1, 100);
         int perLabyrinth = Math.Clamp(settings.AscendancyPointsPerLabyrinth, GameAscendancyPoints, 20);
         int perBook = Math.Clamp(settings.SkillBookPoints, 0, 100);
+        var atlas = new Dictionary<AtlasPointRules.Source, double>
+        {
+            [AtlasPointRules.Source.NormalMaps] = Math.Clamp(settings.AtlasNormalMaps, Min, Max),
+            [AtlasPointRules.Source.UniqueMaps] = Math.Clamp(settings.AtlasUniqueMaps, Min, Max),
+            [AtlasPointRules.Source.NightmareMaps] = Math.Clamp(settings.AtlasNightmareMaps, Min, Max),
+            [AtlasPointRules.Source.MavenInvitations] = Math.Clamp(settings.AtlasMavenInvitations, Min, Max),
+            [AtlasPointRules.Source.PinnacleBooks] = Math.Clamp(settings.AtlasPinnacleBosses, Min, Max),
+        };
         string id = mod.Manifest.Id;
 
         // A change saves the setting, which reloads the mod; the new load reads it back.
@@ -56,6 +68,13 @@ public sealed class ExperienceMultiplierMod : IMod, IDisposable
         if (perBook != 1)
             QuestStaticRewards.BookPointsHook = _bookPoints = points => points * perBook;
 
+        // Each source's Atlas points as the game counts them (one a normal map's bonus objective, up to 100...), times
+        // its multiplier, rounded down. The Atlas module asks for the whole total each time, and never takes points
+        // back: a lower total only means no new points until the sources earn past it.
+        if (atlas.Values.Any(x => x != 1))
+            AtlasPointRules.PointsHook = _atlasPoints = (source, points) =>
+                atlas.TryGetValue(source, out double times) ? (int)Math.Floor(points * times + 1e-9) : points;
+
         GameEvents.Command(id, "xp_mult", $"/xp_mult <{Min}-{Max}> (kill experience multiplier, decimals allowed)", (conn, args) =>
         {
             if (args.Length != 1 || !TryRead(args[0], out double value) || value < Min || value > Max)
@@ -66,7 +85,11 @@ public sealed class ExperienceMultiplierMod : IMod, IDisposable
         });
 
         mod.Log($"kill experience x{Show(multiplier)}, {perLevel} passive point(s) per level, " +
-            $"{perLabyrinth} ascendancy points per Labyrinth, {perBook} passive point(s) per Book of Skill");
+            $"{perLabyrinth} ascendancy points per Labyrinth, {perBook} passive point(s) per Book of Skill, Atlas points " +
+            $"x{Show(atlas[AtlasPointRules.Source.NormalMaps])} normal maps, x{Show(atlas[AtlasPointRules.Source.UniqueMaps])} " +
+            $"unique maps, x{Show(atlas[AtlasPointRules.Source.NightmareMaps])} Nightmare maps, " +
+            $"x{Show(atlas[AtlasPointRules.Source.MavenInvitations])} Maven Invitations, " +
+            $"x{Show(atlas[AtlasPointRules.Source.PinnacleBooks])} pinnacle bosses");
     }
 
     // Unloading (a reload, /mod_disable): the game's points again. GameEvents subscriptions are released by the host.
@@ -74,6 +97,7 @@ public sealed class ExperienceMultiplierMod : IMod, IDisposable
     {
         if (_awardPoints is not null && AscendancyRules.AwardPointsHook == _awardPoints) AscendancyRules.AwardPointsHook = null;
         if (_bookPoints is not null && QuestStaticRewards.BookPointsHook == _bookPoints) QuestStaticRewards.BookPointsHook = null;
+        if (_atlasPoints is not null && AtlasPointRules.PointsHook == _atlasPoints) AtlasPointRules.PointsHook = null;
         if (_setsPointsPerLevel)
             GameServer.Core.World.Progression.PassivePointsPerLevel = SystemSettings.Default.PassivePointsPerLevel;
     }
