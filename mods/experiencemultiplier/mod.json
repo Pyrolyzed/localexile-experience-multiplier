@@ -1,9 +1,9 @@
 {
   "id": "experiencemultiplier",
   "name": "Experience Multiplier",
-  "description": "Multiplies the experience every kill gives by any decimal amount (x1.5, x2.25, x0.5): Fast Campaign's experience multiplier on its own, with decimals.",
+  "description": "Multiplies kill experience by any decimal amount (Fast Campaign's multiplier, with decimals), and sets the passive points a level gives, the ascendancy points a Labyrinth gives and the passive points a Book of Skill gives. The last two need a LocalExile Gateway and Game module with its core patch (core-patch/).",
   "author": "Pyrolyzed",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "compatibleClientVersions": ["0.7.3-beta"],
   "kind": "feature",
   "depends": [],
